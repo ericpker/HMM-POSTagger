@@ -1,1 +1,17 @@
 *.class
+
+# Local configuration and generated files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.log
+.DS_Store
+Thumbs.db
+*.launch
+*.sql.gz

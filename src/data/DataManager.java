@@ -177,14 +177,14 @@ public class DataManager {
 	}
 	
 	private static String requiredSetting(String name) {
-        String value = System.getenv(name);
-        if (value == null || value.length() == 0) {
-            throw new IllegalStateException("Missing environment variable " + name);
-        }
-        return value;
-    }
+		String value = System.getenv(name);
+		if (value == null || value.length() == 0) {
+			throw new IllegalStateException("Missing environment variable " + name);
+		}
+		return value;
+	}
 
-    public void startConnection() {
+	public void startConnection() {
 		//add MySQl driver even though I don't think this is specifically necessary
 		try {
 			Class.forName("com.mysql.jdbc.Driver");
@@ -196,9 +196,9 @@ public class DataManager {
 		//Get connection to database			
 		try {
 			connection = DriverManager.getConnection(
-                    requiredSetting("HMM_DB_URL"),
-                    requiredSetting("HMM_DB_USER"),
-                    requiredSetting("HMM_DB_PASSWORD"));
+					requiredSetting("HMM_DB_URL"),
+					requiredSetting("HMM_DB_USER"),
+					requiredSetting("HMM_DB_PASSWORD"));
 		} catch (SQLException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
