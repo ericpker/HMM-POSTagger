@@ -1,11 +1,13 @@
 # HMM part-of-speech tagger
 
-This Java project uses Eclipse, a MySQL JDBC driver and the Penn tag set. Rebuild from `src/` after checkout. The main class is `data.DataManager`. Use a disposable working directory containing copies of the sample text and training inputs. Running the program writes tagged output and performs SQL inserts.
+This Java project uses a MySQL JDBC driver and the Penn tag set. Rebuild from `src/` after checkout. The main class is `data.DataManager`. Use a disposable working directory containing copies of the sample text and training inputs. Running the program writes tagged output and performs SQL inserts.
 
 ## Build and test
 
-Use JDK 17 and Gradle 8.14.3. Run `gradle test` from the repository root.
-This compiles the existing Eclipse sources in `src/` and runs JUnit 5 tests
+The Eclipse project files retain legacy Java settings. Use the Gradle build as the source of truth.
+
+Use JDK 25 LTS and Gradle 9.9.4. Run `gradle test` from the repository root.
+This compiles the existing Eclipse sources in `src/` and runs JUnit 6 tests
 in `test/` without connecting to MySQL or using a training corpus.
 
 ## Local database configuration
