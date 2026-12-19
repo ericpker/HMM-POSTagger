@@ -1,2 +1,4 @@
 *.class
 *.class
+# Keep the tagged Brown corpus outside version control.
+[Bb][Tt][Ll].[Tt][Xx][Tt]
