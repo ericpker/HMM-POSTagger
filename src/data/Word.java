@@ -7,7 +7,6 @@ public class Word {
 	private PartOfSpeech pos = null;
 	static double[][] transitionProbability = new double[PartOfSpeech.total][PartOfSpeech.total];
 	static int[][] transitionCount = new int[PartOfSpeech.total][PartOfSpeech.total];
-	static int numberOfTransitions;
 	private double[] observedProbability;
 	private int[] numberPOS;
 	private int numberOfWord;
@@ -42,14 +41,21 @@ public class Word {
 		numberPOS[currentPOSIndex]++;
 		observedProbability[currentPOSIndex] = (double)numberPOS[currentPOSIndex]/numberOfWord;
 
-		numberOfTransitions++;
 		transitionCount[currentPOSIndex][previousPOSIndex]++;
 	}
 	
 	public static void calculateProbabilities() {
-		for(int currentPOSIndex = 0;currentPOSIndex<PartOfSpeech.total;currentPOSIndex++)
-			for(int previousPOSIndex = 0; previousPOSIndex<PartOfSpeech.total;previousPOSIndex++)
-				transitionProbability[currentPOSIndex][previousPOSIndex] = (double)(transitionCount[currentPOSIndex][previousPOSIndex])/numberOfTransitions;
+		// Each column holds the possible successors of one previous tag.
+		for (int previous = 0; previous < PartOfSpeech.total; previous++) {
+			long outgoing = 0;
+			for (int current = 0; current < PartOfSpeech.total; current++) {
+				outgoing += transitionCount[current][previous];
+			}
+			for (int current = 0; current < PartOfSpeech.total; current++) {
+				transitionProbability[current][previous] = outgoing == 0
+						? 0.0 : (double) transitionCount[current][previous] / outgoing;
+			}
+		}
 	}
 	
 	public void smoothWords() {
