@@ -7,109 +7,65 @@ import data.Word;
 
 public class Tagger {
 	
-	double[][] viterbi = null;
-	double[][] transitionProbability = null;
-	double[]emissionProbability = null;
-	int[][] backpointer = null;
-	int N;
-	int T;
-	
-	
-	public Tagger(Text text){
-		for(Sentence sentence: text.sentences) {
-			int N = PartOfSpeech.total;
-			int T = sentence.words.size();
-			double previousMax = 0.0;
-			int previousMaxIndex = 0;
-			viterbi = new double[T][N];
-			backpointer = new int[T][N];
-			
-			for(int state = 1; state<=N-2; state++) {
-					double transitionFromStart = sentence.words.get(1).getTransitionProbability(state,0);
-					double observedProbability = sentence.words.get(1).getObservedProbability(state);
-					double viterbiResult = transitionFromStart * observedProbability;
-					
-					if(viterbiResult>previousMax) {
-						previousMax = viterbiResult;
-						previousMaxIndex = state;
-					}
-						
-					viterbi[1][state] = viterbiResult;
-					System.out.println(viterbi[1][state]);
-					backpointer[1][state] = 0;
-			}
+    public Tagger(Text text) {
+        for (Sentence sentence : text.sentences) {
+            decode(sentence);
+        }
+    }
 
-			sentence.words.get(1).setPos(getPOS(previousMaxIndex));
-			System.out.println("Viterbi Initialized");
-			
-			for(int wordIndex = 2; wordIndex<T; wordIndex++) {
-				double currentMax = 0.0;
-				int currentMaxIndex = 0;
-				for(int state = 1; state<=N-2; state++) {
-					double transitionProbabilityFromPrevious = sentence.words.get(wordIndex).getTransitionProbability(state,previousMaxIndex);
-					double observedProbability = sentence.words.get(wordIndex).getObservedProbability(state);
-					double viterbiResult = previousMax * transitionProbabilityFromPrevious * observedProbability;
-					
-					viterbi[wordIndex][state] = viterbiResult;
-					backpointer[wordIndex][state] = previousMaxIndex;
-					
-					if(viterbiResult>currentMax) {
-						currentMax = viterbiResult;
-						currentMaxIndex = state;
-					}
-				}
-				previousMax = currentMax;
-				previousMaxIndex = currentMaxIndex;
-				sentence.words.get(wordIndex).setPos(getPOS(currentMaxIndex));
-			}
-			
-			/*for(int wordIndex = T-1; wordIndex>0;wordIndex--) {
-				sentence.words.get(wordIndex).setPos(getPOS(backpointer[wordIndex][T]));
-			}*/
-			
-/*			for(int t = 2; t<=T; t++) {
-				double total = 0;
-				double valmax = 0;
-				int argmax = 0;
-				System.out.println("~~~~~~~~~~" + t + "~~~~~~~~~~~~~");
-				for(int state = 1; state<N; state++) {
-	//				if(sentence.words.get(t)==null)	
-					System.out.println("Checking word " + sentence.words.get(t));
-					double v_prob = (double)( * sentence.words.get(t).getTransitionProbability(state, backpointer[t-1]) * sentence.words.get(t).getObservedProbability(state));
-					System.out.println("Mult:" + viterbi[backpointer[t-1]][t-1] + " * "+ sentence.words.get(t).getTransitionProbability(state, backpointer[t-1]) + "* "+ sentence.words.get(t).getObservedProbability(state));
-					if(v_prob>valmax){
-						valmax = v_prob;
-						argmax = state;
-						System.out.println("Valmax changing to " + valmax);
-						viterbi[state][t] = valmax;
-						System.out.println("Argmax changing to " + argmax);
-						backpointer[][t] = argmax;
-						sentence.words.get(t-1).setPos(getPOS(argmax));
-						System.out.println("Setting word " + sentence.words.get(t-1) + " POS to " + sentence.words.get(t-1).getPos());
-					}				
-				}
-			}	
-			
-			System.out.println("vit");*/
-			
-			/*for(int t = T-1; t>0; t--) {
-				double max = 0;
-				int maxState = 0;
-				for(int state = N-1;state>=0;state--) {
-					PartOfSpeech pos = null;
-					if(viterbi[state][t]>max){
-						max = viterbi[state][t];
-						maxState = state;
-						pos = getPOS(backpointer[t]);
-						System.out.println(pos);
-					}
-					Word w = sentence.words.get(t);
-					if(w!=null)
-						w.setPos(pos);
-				}
-			}*/
-		}
-	}
+    private void decode(Sentence sentence) {
+        int start = PartOfSpeech.START.getPOSIndex();
+        int end = PartOfSpeech.END.getPOSIndex();
+        int last = sentence.words.size() - 2; // Exclude the END marker.
+        if (last == 0) {
+            return;
+        }
+
+        int[][] backpointer = new int[last + 1][end];
+        double[] previous = new double[end];
+        Word first = sentence.words.get(1);
+        for (int tag = 1; tag < end; tag++) {
+            previous[tag] = Math.log(first.getTransitionProbability(tag, start))
+                    + Math.log(first.getObservedProbability(tag));
+        }
+
+        for (int t = 2; t <= last; t++) {
+            Word word = sentence.words.get(t);
+            double[] current = new double[end];
+            for (int tag = 1; tag < end; tag++) {
+                double best = Double.NEGATIVE_INFINITY;
+                for (int from = 1; from < end; from++) {
+                    double score = previous[from]
+                            + Math.log(word.getTransitionProbability(tag, from));
+                    if (score > best) {
+                        best = score;
+                        backpointer[t][tag] = from;
+                    }
+                }
+                current[tag] = best + Math.log(word.getObservedProbability(tag));
+            }
+            previous = current;
+        }
+
+        Word boundary = sentence.words.get(last + 1);
+        double best = Double.NEGATIVE_INFINITY;
+        int winner = -1;
+        for (int tag = 1; tag < end; tag++) {
+            double score = previous[tag] + Math.log(boundary.getTransitionProbability(end, tag));
+            if (score > best) {
+                best = score;
+                winner = tag;
+            }
+        }
+        if (winner == -1) {
+            throw new IllegalStateException("No tag sequence reaches END");
+        }
+
+        for (int t = last; t >= 1; t--) {
+            sentence.words.get(t).setPos(getPOS(winner));
+            winner = backpointer[t][winner];
+        }
+    }
 
 	public PartOfSpeech getPOS(int index) {
 		switch (index) {
