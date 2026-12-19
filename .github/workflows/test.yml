@@ -1,4 +1,4 @@
-name: Java tests
+name: HMM-POSTagger checks
 
 on:
   workflow_dispatch:
