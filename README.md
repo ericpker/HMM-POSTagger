@@ -1,3 +1,5 @@
+<img src="art/icon.svg" alt="" width="48" height="48" align="right">
+
 # HMM part-of-speech tagger
 
 This Java project trains a hidden Markov model on Penn-tagged sentences and decodes with log-space Viterbi. Tests and held-out evaluation work offline without MySQL. The legacy `data.DataManager` application writes tagged output and performs SQL inserts.

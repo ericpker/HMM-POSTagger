@@ -15,3 +15,8 @@ Keep each model change small enough to review against hand-calculated examples. 
 
 - [ ] Run the learner checks, full Gradle suite and synthetic evaluation on JDK 25. The earlier hosted suite passed at `475f34d`. This workspace lacked Java and Gradle during the model changes, so the new tests and example still need execution.
 - [ ] Compare tag accuracy on an appropriately licensed corpus using the documented split. Keep private files and database settings outside Git. Record the corpus version, order, total tokens, accuracy, unseen tokens and unreachable sentences with the model revision.
+
+## Product icon
+
+- [x] Use [the project mark](art/icon.svg) in the README. The icon shows a selected path through a lattice and has been checked at 16, 32 and 48 pixels.
+- [ ] Reuse the artwork as the app icon or favicon if a graphical interface ships. The current product runs from a terminal.
