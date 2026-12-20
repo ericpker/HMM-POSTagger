@@ -4,6 +4,8 @@ This Java project uses a MySQL JDBC driver and the Penn tag set. Rebuild from `s
 
 ## Build and test
 
+[GitHub Actions](.github/workflows/test.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`).
+
 The Eclipse project files retain legacy Java settings. Use the Gradle build as the source of truth.
 
 Use JDK 25 LTS and Gradle 9.9.4. Run `gradle test` from the repository root.
