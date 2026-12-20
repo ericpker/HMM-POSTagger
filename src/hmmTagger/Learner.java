@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import data.DataManager;
 import data.Sentence;
 import data.Text;
+import data.Transitions;
 import data.Word;
 import pennTagSet.PartOfSpeech;
 import tokenize.English;
@@ -17,7 +18,7 @@ import tokenize.English;
 public class Learner {
 	DataManager database = null;
 	
-	int[][] forward;
+	private Transitions transitions;
 	String fileContent = "";
 	Scanner input = null;
 	private Text text;
@@ -60,6 +61,7 @@ public class Learner {
 		private Pattern punctuationPattern;
 		
 	public void tokenizeText(Text text) {
+		int[][] counts = new int[PartOfSpeech.total][PartOfSpeech.total];
     	String[] sentences = text.getContent().split("(\\.|\\r\\n|\\r(?!\\n)|(?<!\\r)\\n)+");
     	PartOfSpeech currentPOS;
     	PartOfSpeech previousPOS;
@@ -74,16 +76,17 @@ public class Learner {
     			String currentWord = splitWord[0];
     			current = getWord(splitWord[0]);
 				currentPOS = getEnumFromString(PartOfSpeech.class, splitWord[1]);
+				counts[currentPOS.getPOSIndex()][previousPOS.getPOSIndex()]++;
     			if(current!=null) {
     				database.addWord(previousPOS,currentWord,currentPOS);
-	    			current.addInstance(currentPOS, previousPOS);
+                    current.addInstance(currentPOS);
 	    			this.words.add(current);
 	    			current.setPos(currentPOS);
 	    			sentence.addWord(current);
 	    			System.out.println("Adding to word:" + current.getWord());
 	    			}else {
 	        			current = new Word(splitWord[0]);
-	        			current.addInstance(currentPOS, previousPOS);
+                        current.addInstance(currentPOS);
 	        			this.words.add(current);
 		    			current.setPos(currentPOS);
 		    			sentence.addWord(current);
@@ -92,7 +95,8 @@ public class Learner {
     			previousPOS=currentPOS;
     			}
     		}
-    		current.addInstance(PartOfSpeech.END, previousPOS);
+            counts[PartOfSpeech.END.getPOSIndex()][previousPOS.getPOSIndex()]++;
+            current.addInstance(PartOfSpeech.END);
     		sentence.addEnd();
     		text.addSentence(sentence);
     		System.out.println("Adding sentence:" + sentence);
@@ -101,7 +105,7 @@ public class Learner {
 
     	for(Word w:words)
     		w.smoothWords();
-    	Word.calculateProbabilities();
+        transitions = Transitions.fromCounts(counts);
     }
 	
 	private Word getWord(String string) {
@@ -135,7 +139,7 @@ public class Learner {
 	public Word getCopyWord(String word2) {
 		for(Word w:words) {
 			if(word2.equals(w.getWord()))
-				return w.copy();
+				return w.copy(transitions);
 		}
 		return null;
 	}

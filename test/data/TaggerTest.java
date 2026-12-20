@@ -1,7 +1,6 @@
 package data;
 
 import hmmTagger.Tagger;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,30 +15,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static pennTagSet.PartOfSpeech.*;
 
 class TaggerTest {
-    private final double[][] original = Word.transitionProbability;
+    private final double[][] transitions = new double[PartOfSpeech.total][PartOfSpeech.total];
     private final Sentence sentence = new Sentence();
     private final Text text = new Text();
 
     @BeforeEach
     void setUp() {
-        Word.transitionProbability = new double[PartOfSpeech.total][PartOfSpeech.total];
         text.addSentence(sentence);
     }
 
-    @AfterEach
-    void restoreTransitions() {
-        Word.transitionProbability = original;
-    }
-
     private void transition(PartOfSpeech from, PartOfSpeech to, double probability) {
-        Word.transitionProbability[to.getPOSIndex()][from.getPOSIndex()] = probability;
+        transitions[to.getPOSIndex()][from.getPOSIndex()] = probability;
     }
 
     private void token(double noun, double verb) {
         double[] emissions = new double[PartOfSpeech.total];
         emissions[NN.getPOSIndex()] = noun;
         emissions[VB.getPOSIndex()] = verb;
-        sentence.addWord(new Word(emissions));
+        sentence.addWord(new Word(emissions, new Transitions(transitions)));
     }
 
     // All binary observation strings of lengths 1 through 6, including leading zeroes.
@@ -91,11 +84,11 @@ class TaggerTest {
         int previous = START.getPOSIndex();
         for (int i = 0; i < path.length; i++) {
             int tag = path[i].getPOSIndex();
-            probability *= Word.transitionProbability[tag][previous];
+            probability *= transitions[tag][previous];
             probability *= sentence.words.get(i + 1).getObservedProbability(tag);
             previous = tag;
         }
-        return probability * Word.transitionProbability[END.getPOSIndex()][previous];
+        return probability * transitions[END.getPOSIndex()][previous];
     }
 
     @Test

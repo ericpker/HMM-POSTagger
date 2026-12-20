@@ -1,7 +1,5 @@
 package data;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pennTagSet.PartOfSpeech;
 
@@ -9,53 +7,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static pennTagSet.PartOfSpeech.*;
 
 class TransitionProbabilityTest {
-    private final int[][] originalCounts = Word.transitionCount;
-    private final double[][] originalProbabilities = Word.transitionProbability;
-    private final Word word = new Word("bank");
-
-    @BeforeEach
-    void isolateTransitions() {
-        Word.transitionCount = new int[PartOfSpeech.total][PartOfSpeech.total];
-        Word.transitionProbability = new double[PartOfSpeech.total][PartOfSpeech.total];
-    }
-
-    @AfterEach
-    void restoreTransitions() {
-        Word.transitionCount = originalCounts;
-        Word.transitionProbability = originalProbabilities;
-    }
+    private final int[][] counts = new int[PartOfSpeech.total][PartOfSpeech.total];
 
     @Test
     void normalizesEachPreviousTagIndependentlyIncludingBoundaries() {
-        word.addInstance(NN, START);
-        word.addInstance(NN, START);
-        word.addInstance(VB, START);
-        word.addInstance(VB, NN);
-        word.addInstance(END, NN);
-        word.addInstance(END, VB);
-        word.addInstance(END, VB);
-        Word.calculateProbabilities();
+        counts[NN.getPOSIndex()][START.getPOSIndex()] = 2;
+        counts[VB.getPOSIndex()][START.getPOSIndex()] = 1;
+        counts[VB.getPOSIndex()][NN.getPOSIndex()] = 1;
+        counts[END.getPOSIndex()][NN.getPOSIndex()] = 1;
+        counts[END.getPOSIndex()][VB.getPOSIndex()] = 2;
+        Transitions transitions = Transitions.fromCounts(counts);
 
-        assertEquals(2.0 / 3, probability(NN, START));
-        assertEquals(1.0 / 3, probability(VB, START));
-        assertEquals(0.5, probability(VB, NN));
-        assertEquals(0.5, probability(END, NN));
-        assertEquals(1.0, probability(END, VB));
-        assertEquals(0.0, probability(NN, VB));
+        assertEquals(2.0 / 3, transitions.probability(NN.getPOSIndex(), START.getPOSIndex()));
+        assertEquals(1.0 / 3, transitions.probability(VB.getPOSIndex(), START.getPOSIndex()));
+        assertEquals(0.5, transitions.probability(VB.getPOSIndex(), NN.getPOSIndex()));
+        assertEquals(0.5, transitions.probability(END.getPOSIndex(), NN.getPOSIndex()));
+        assertEquals(1.0, transitions.probability(END.getPOSIndex(), VB.getPOSIndex()));
+        assertEquals(0.0, transitions.probability(NN.getPOSIndex(), VB.getPOSIndex()));
     }
 
     @Test
     void emptyTrainingProducesOnlyZeroProbabilities() {
-        Word.calculateProbabilities();
+        Transitions transitions = Transitions.fromCounts(counts);
 
-        for (double[] row : Word.transitionProbability) {
-            for (double value : row) {
-                assertEquals(0.0, value);
+        for (int previous = 0; previous < PartOfSpeech.total; previous++) {
+            for (int current = 0; current < PartOfSpeech.total; current++) {
+                assertEquals(0.0, transitions.probability(current, previous));
             }
         }
-    }
-
-    private double probability(PartOfSpeech current, PartOfSpeech previous) {
-        return word.getTransitionProbability(current.getPOSIndex(), previous.getPOSIndex());
     }
 }

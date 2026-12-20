@@ -23,6 +23,7 @@ public class Tagger {
 
         int[][] backpointer = new int[last + 1][end];
         double[] previous = new double[end];
+        // Boundary markers carry no model. All lexical tokens share the same table.
         Word first = sentence.words.get(1);
         for (int tag = 1; tag < end; tag++) {
             previous[tag] = Math.log(first.getTransitionProbability(tag, start))
@@ -36,7 +37,7 @@ public class Tagger {
                 double best = Double.NEGATIVE_INFINITY;
                 for (int from = 1; from < end; from++) {
                     double score = previous[from]
-                            + Math.log(word.getTransitionProbability(tag, from));
+                            + Math.log(first.getTransitionProbability(tag, from));
                     if (score > best) {
                         best = score;
                         backpointer[t][tag] = from;
@@ -47,11 +48,10 @@ public class Tagger {
             previous = current;
         }
 
-        Word boundary = sentence.words.get(last + 1);
         double best = Double.NEGATIVE_INFINITY;
         int winner = -1;
         for (int tag = 1; tag < end; tag++) {
-            double score = previous[tag] + Math.log(boundary.getTransitionProbability(end, tag));
+            double score = previous[tag] + Math.log(first.getTransitionProbability(end, tag));
             if (score > best) {
                 best = score;
                 winner = tag;
