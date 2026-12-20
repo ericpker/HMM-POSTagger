@@ -3,53 +3,28 @@ package data;
 import pennTagSet.PartOfSpeech;
 
 public class Word {
-	private String word = "";
-	private PartOfSpeech pos = null;
-	private Transitions transitions = Transitions.EMPTY;
-	private double[] observedProbability;
-	private int[] numberPOS;
-	private int numberOfWord;
-	
+	private String word;
+	private PartOfSpeech pos;
+	private final Transitions transitions;
+	private final double[] observedProbability;
+
 	public Word(String word) {
-		this.setWord(word);
-		this.setPos(PartOfSpeech.NN);
-		observedProbability = new double[PartOfSpeech.total];
-		for(int i = 0; i<PartOfSpeech.total; i++) {
-			observedProbability[i] = 0;
-		}
-		numberPOS = new int[PartOfSpeech.total];
-		for(int i = 0; i<PartOfSpeech.total; i++) {
-			numberPOS[i]=0;
-		}
-		numberOfWord = 0;
+		this(word, new double[PartOfSpeech.total], Transitions.EMPTY);
+		pos = PartOfSpeech.NN;
 	}
-	
+
 	public Word() {
-		
+		this(new double[PartOfSpeech.total]);
 	}
 
 	public Word(double[] probability) {
-		this(probability, Transitions.EMPTY);
+		this("", probability, Transitions.EMPTY);
 	}
 
-	Word(double[] probability, Transitions transitions) {
-		observedProbability = probability;
+	public Word(String word, double[] probability, Transitions transitions) {
+		this.word = word;
+		this.observedProbability = probability.clone();
 		this.transitions = transitions;
-	}
-
-	public void addInstance(PartOfSpeech currentPOS) {
-		int currentPOSIndex = currentPOS.getPOSIndex();
-		numberOfWord++;
-		numberPOS[currentPOSIndex]++;
-		observedProbability[currentPOSIndex] = (double)numberPOS[currentPOSIndex]/numberOfWord;
-	}
-
-	public void smoothWords() {
-		numberOfWord+=PartOfSpeech.total;
-		for(int i=0;i<PartOfSpeech.total;i++) {
-			numberPOS[i]++;
-			observedProbability[i] = (double)numberPOS[i]/numberOfWord;
-		}
 	}
 
 	public String getWord() {
@@ -63,14 +38,14 @@ public class Word {
 	public PartOfSpeech getPos() {
 		return pos;
 	}
-	
+
 	public void setPos(PartOfSpeech pos) {
 		this.pos = pos;
 	}
-	
+
 	@Override
 	public String toString() {
-		return word + "_" + pos;		
+		return word + "_" + pos;
 	}
 
 	public double getTransitionProbability(int current, int previous) {
@@ -82,12 +57,8 @@ public class Word {
 	}
 
 	public Word copy() {
-		return copy(transitions);
-	}
-
-	public Word copy(Transitions transitions) {
-		Word copy = new Word(observedProbability.clone(), transitions);
-		copy.setWord(word);
+		Word copy = new Word(word, observedProbability, transitions);
+		copy.setPos(pos);
 		return copy;
 	}
 }

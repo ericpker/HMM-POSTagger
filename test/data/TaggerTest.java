@@ -32,7 +32,7 @@ class TaggerTest {
         double[] emissions = new double[PartOfSpeech.total];
         emissions[NN.getPOSIndex()] = noun;
         emissions[VB.getPOSIndex()] = verb;
-        sentence.addWord(new Word(emissions, new Transitions(transitions)));
+        sentence.addWord(new Word("", emissions, new Transitions(transitions)));
     }
 
     // All binary observation strings of lengths 1 through 6, including leading zeroes.

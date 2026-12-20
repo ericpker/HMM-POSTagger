@@ -26,6 +26,24 @@ class LearnerTest {
     }
 
     @Test
+    void emissionsNormalizeWordFrequenciesWithinEachTag() throws IOException {
+        Learner model = train("bank_NN bank_NN river_NN\nbank_VB run_VB");
+        Word bank = model.getCopyWord("bank");
+        Word river = model.getCopyWord("river");
+        Word run = model.getCopyWord("run");
+
+        // Three spellings and one reserved unknown bucket, with one extra count each.
+        assertEquals(3.0 / 7, bank.getObservedProbability(NN.getPOSIndex()));
+        assertEquals(2.0 / 7, river.getObservedProbability(NN.getPOSIndex()));
+        assertEquals(1.0 / 7, run.getObservedProbability(NN.getPOSIndex()));
+        assertEquals(2.0 / 6, bank.getObservedProbability(VB.getPOSIndex()));
+        assertEquals(1.0 / 6, river.getObservedProbability(VB.getPOSIndex()));
+        assertEquals(2.0 / 6, run.getObservedProbability(VB.getPOSIndex()));
+        assertEquals(0.0, bank.getObservedProbability(START.getPOSIndex()));
+        assertEquals(0.0, run.getObservedProbability(END.getPOSIndex()));
+    }
+
+    @Test
     void retrainingStartsFreshAndKeepsOccurrencesDistinct() throws IOException {
         Learner model = train("cat_NN");
         Word before = model.getCopyWord("cat");

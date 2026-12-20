@@ -20,7 +20,7 @@ public class Learner {
     private final DataManager database;
     private final List<List<Token>> training;
     private Transitions transitions;
-    private Map<String, Word> words;
+    private Map<String, double[]> emissions;
 
     public Learner(File trainingFile, DataManager database) {
         this.database = database;
@@ -52,36 +52,46 @@ public class Learner {
     }
 
     private void train(List<List<Token>> sentences) {
-        Map<String, Word> entries = new HashMap<>();
+        Map<String, int[]> frequencies = new HashMap<>();
+        int[] totals = new int[PartOfSpeech.total];
         int[][] counts = new int[PartOfSpeech.total][PartOfSpeech.total];
         for (List<Token> sentence : sentences) {
             PartOfSpeech previous = PartOfSpeech.START;
             for (Token token : sentence) {
                 String spelling = token.spelling();
                 PartOfSpeech tag = token.tag();
-                Word entry = entries.get(spelling);
+                int[] entry = frequencies.get(spelling);
                 if (entry == null) {
-                    entry = new Word(spelling);
-                    entries.put(spelling, entry);
+                    entry = new int[PartOfSpeech.total];
+                    frequencies.put(spelling, entry);
                 } else if (database != null) {
                     // Retain the original SQL write only for repeat observations.
                     database.addWord(previous, spelling, tag);
                 }
-                entry.addInstance(tag);
+                entry[tag.getPOSIndex()]++;
+                totals[tag.getPOSIndex()]++;
                 counts[tag.getPOSIndex()][previous.getPOSIndex()]++;
                 previous = tag;
             }
             counts[PartOfSpeech.END.getPOSIndex()][previous.getPOSIndex()]++;
         }
-        for (Word entry : entries.values()) {
-            entry.smoothWords();
-        }
-        words = entries;
+        emissions = new HashMap<>();
+        frequencies.forEach((word, entry) ->
+                emissions.put(word, smooth(entry, totals, frequencies.size())));
         transitions = Transitions.fromCounts(counts);
     }
 
+    private static double[] smooth(int[] frequencies, int[] totals, int vocabularySize) {
+        double[] result = new double[PartOfSpeech.total];
+        // P(word | tag). Add one per spelling and reserve one count for unknown words.
+        for (int tag = 1; tag < PartOfSpeech.END.getPOSIndex(); tag++) {
+            result[tag] = (frequencies[tag] + 1.0) / (totals[tag] + 1.0 + vocabularySize);
+        }
+        return result;
+    }
+
     public Word getCopyWord(String spelling) {
-        Word entry = words.get(spelling);
-        return entry == null ? null : entry.copy(transitions);
+        double[] entry = emissions.get(spelling);
+        return entry == null ? null : new Word(spelling, entry, transitions);
     }
 }
