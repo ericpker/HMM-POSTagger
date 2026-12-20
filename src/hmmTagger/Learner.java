@@ -9,9 +9,6 @@ import hmmTagger.TaggedCorpus.Token;
 import pennTagSet.PartOfSpeech;
 
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,12 +21,12 @@ public class Learner {
     private double[] unknown;
 
     public Learner(File trainingFile, DataManager database) {
+        this(TaggedCorpus.read(trainingFile.toPath()), database);
+    }
+
+    Learner(List<List<Token>> training, DataManager database) {
+        this.training = training;
         this.database = database;
-        try {
-            training = TaggedCorpus.parse(Files.readString(trainingFile.toPath()));
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read training file", e);
-        }
         learn();
     }
 
@@ -90,6 +87,10 @@ public class Learner {
             result[tag] = (frequencies[tag] + 1.0) / (totals[tag] + 1.0 + vocabularySize);
         }
         return result;
+    }
+
+    boolean knows(String spelling) {
+        return emissions.containsKey(spelling);
     }
 
     public Word getCopyWord(String spelling) {

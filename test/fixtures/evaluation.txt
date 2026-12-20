@@ -1,0 +1,5 @@
+cat_NN runs_VBZ
+dog_NN sleeps_VBZ
+owl_NN sleeps_VBZ
+fox_NN runs_VBZ
+wolf_NN runs_VBZ

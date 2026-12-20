@@ -2,6 +2,10 @@ package hmmTagger;
 
 import pennTagSet.PartOfSpeech;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +13,14 @@ import java.util.Locale;
 /** The legacy word_TAG format uses newlines or periods as sentence separators. */
 final class TaggedCorpus {
     record Token(String spelling, PartOfSpeech tag) {}
+
+    static List<List<Token>> read(Path file) {
+        try {
+            return parse(Files.readString(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read tagged text", e);
+        }
+    }
 
     static List<List<Token>> parse(String content) {
         List<List<Token>> sentences = new ArrayList<>();

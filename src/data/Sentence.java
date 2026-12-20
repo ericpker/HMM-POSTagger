@@ -26,7 +26,6 @@ public class Sentence {
 		start.setPos(PartOfSpeech.START);
 		start.setWord("-Start-");
 		words.add(start);
-		System.out.println("adding start");
 		return start;		
 	}
 	
@@ -37,7 +36,6 @@ public class Sentence {
 		end.setPos(PartOfSpeech.END);
 		end.setWord("-END-");
 		words.add(end);
-		System.out.println("adding end");
 		return end;		
 	}
 	

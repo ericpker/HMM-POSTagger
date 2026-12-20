@@ -7,6 +7,14 @@ import data.Word;
 
 public class Tagger {
 	
+    static final class NoPathException extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        NoPathException() {
+            super("No tag sequence reaches END");
+        }
+    }
+
     public Tagger(Text text) {
         for (Sentence sentence : text.sentences) {
             decode(sentence);
@@ -58,7 +66,7 @@ public class Tagger {
             }
         }
         if (winner == -1) {
-            throw new IllegalStateException("No tag sequence reaches END");
+            throw new NoPathException();
         }
 
         for (int t = last; t >= 1; t--) {
