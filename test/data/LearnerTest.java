@@ -5,6 +5,7 @@ import hmmTagger.Tagger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import pennTagSet.PartOfSpeech;
+import tokenize.Tokenize;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -23,6 +24,54 @@ class LearnerTest {
         Path input = Files.createTempFile(directory, "training", ".txt");
         Files.writeString(input, corpus);
         return new Learner(input.toFile(), null);
+    }
+
+    private Text tag(Learner model, String content) {
+        Text text = new Text();
+        text.setContent(content);
+        new Tokenize(model::getCopyWord).tokenizeText(text);
+        new Tagger(text);
+        return text;
+    }
+
+    @Test
+    void unknownWordsKeepTheirSpellingAndDecodeInAnyPosition() throws IOException {
+        Learner model = train("the_DT cat_NN runs_VBZ");
+        Text text = tag(model, "  a cat runs.\nthe otter runs.  the cat walks.\nsame same same. ");
+
+        assertEquals(4, text.sentences.size());
+        assertEquals("a_DT cat_NN runs_VBZ", text.sentences.get(0).toString().trim());
+        assertEquals("the_DT otter_NN runs_VBZ", text.sentences.get(1).toString().trim());
+        assertEquals("the_DT cat_NN walks_VBZ", text.sentences.get(2).toString().trim());
+        assertEquals("same_DT same_NN same_VBZ", text.sentences.get(3).toString().trim());
+        assertThrows(IllegalStateException.class, () -> tag(model, "alone"));
+    }
+
+    @Test
+    void tokenizationStillSplitsKnownContractionsAndSkipsBlankLines() throws IOException {
+        Learner model = train("I_PRP 'm_VBP here_RB");
+        Text text = tag(model, "  \nI'm here.\n  ");
+
+        assertEquals(1, text.sentences.size());
+        assertEquals("I_PRP 'm_VBP here_RB", text.toString().trim());
+    }
+
+    @Test
+    void unknownSpellingsShareOneBucketWithoutChangingTheVocabulary() throws IOException {
+        Learner model = train("cat_NN\ncat_NN\nrun_VB");
+        Word first = model.getCopyWord("otter");
+        Word second = model.getCopyWord("fox");
+
+        assertEquals(1.0 / 5, first.getObservedProbability(NN.getPOSIndex()));
+        assertEquals(1.0 / 4, second.getObservedProbability(VB.getPOSIndex()));
+        assertEquals("otter_NN", tag(model, "otter").toString().trim());
+        Word cat = model.getCopyWord("cat");
+        Word run = model.getCopyWord("run");
+        for (int tag = 1; tag < END.getPOSIndex(); tag++) {
+            assertEquals(first.getObservedProbability(tag), second.getObservedProbability(tag));
+            assertEquals(1.0, cat.getObservedProbability(tag) + run.getObservedProbability(tag)
+                    + first.getObservedProbability(tag), 1e-12);
+        }
     }
 
     @Test

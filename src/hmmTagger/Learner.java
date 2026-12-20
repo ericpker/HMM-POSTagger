@@ -21,6 +21,7 @@ public class Learner {
     private final List<List<Token>> training;
     private Transitions transitions;
     private Map<String, double[]> emissions;
+    private double[] unknown;
 
     public Learner(File trainingFile, DataManager database) {
         this.database = database;
@@ -78,6 +79,7 @@ public class Learner {
         emissions = new HashMap<>();
         frequencies.forEach((word, entry) ->
                 emissions.put(word, smooth(entry, totals, frequencies.size())));
+        unknown = smooth(new int[PartOfSpeech.total], totals, frequencies.size());
         transitions = Transitions.fromCounts(counts);
     }
 
@@ -91,7 +93,6 @@ public class Learner {
     }
 
     public Word getCopyWord(String spelling) {
-        double[] entry = emissions.get(spelling);
-        return entry == null ? null : new Word(spelling, entry, transitions);
+        return new Word(spelling, emissions.getOrDefault(spelling, unknown), transitions);
     }
 }

@@ -1,62 +1,42 @@
 package tokenize;
 
-import java.io.Console;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import data.DataManager;
 import data.Sentence;
 import data.Text;
 import data.Word;
 
+import java.util.function.Function;
+import java.util.regex.Pattern;
 
 public class Tokenize {
-	
-	private Pattern pattern;
-	private Pattern contractionPattern;
-	private Matcher matcher;
-	private Sentence sentence;
-	private Word word;
-	private Pattern punctuationPattern;
-	private DataManager data;
+    private static final Pattern PUNCTUATION = Pattern.compile("([" + English.puctuation + "] *)");
+    private static final Pattern CONTRACTION = Pattern.compile("(" + English.contraction + ")");
+    private final Function<String, Word> lookup;
 
-	public Tokenize(DataManager dataManager)
-	{
-		punctuationPattern = Pattern.compile("([" + English.puctuation + "] *)");
-		contractionPattern = Pattern.compile("(" + English.contraction + ")");
-		data = dataManager;
-	}
-	
-	public void tokenizeText(Text text) {
-		matcher = punctuationPattern.matcher(text.getContent());
-		
-    	text.setContent(matcher.replaceAll(" $1 "));
-    	
-    	matcher = contractionPattern.matcher(text.getContent());
-    	
-    	text.setContent(matcher.replaceAll(" $1"));
-    	
-    	pattern = Pattern.compile(" +");
-    	matcher = pattern.matcher(text.getContent());
-    	text.setContent(matcher.replaceAll(" "));
-    	
-    	pattern = Pattern.compile("\\. ");
-    	matcher = pattern.matcher(text.getContent());
-    	text.setContent(matcher.replaceAll("\\."));
+    public Tokenize(DataManager dataManager) {
+        this(dataManager::queryWord);
+    }
 
-    	String[] sentences = text.getContent().split("(\\.|\\r\\n|\\r(?!\\n)|(?<!\\r)\\n)+");
-    	for(String s:sentences) {
-    		sentence = new Sentence();
-    		String[] words = s.split(" ");
-    		for(String w:words) {
-    			word = data.queryWord(w);
-    			sentence.addWord(word);
-    			System.out.println("Adding word:" + word.getWord());
-    		}
-    		sentence.addEnd();
-    		text.addSentence(sentence);
-    		System.out.println("Adding sentence:" + sentence);
-    	}
-	}
-	
+    public Tokenize(Function<String, Word> lookup) {
+        this.lookup = lookup;
+    }
+
+    public void tokenizeText(Text text) {
+        String content = PUNCTUATION.matcher(text.getContent()).replaceAll(" $1 ");
+        content = CONTRACTION.matcher(content).replaceAll(" $1");
+        content = content.replaceAll(" +", " ").replace(". ", ".");
+        text.setContent(content);
+
+        for (String line : content.split("[.\\r\\n]+")) {
+            if (line.isBlank()) {
+                continue;
+            }
+            Sentence sentence = new Sentence();
+            for (String spelling : line.strip().split("\\s+")) {
+                sentence.addWord(lookup.apply(spelling));
+            }
+            sentence.addEnd();
+            text.addSentence(sentence);
+        }
+    }
 }
