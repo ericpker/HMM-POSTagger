@@ -48,6 +48,27 @@ class LearnerTest {
     }
 
     @Test
+    void knownAndUnknownWordsEndingInNaRemainSingleTokens() throws IOException {
+        Learner model = train("banana_NN");
+        Text text = tag(model, "banana. arena. China. pigonna.");
+
+        assertEquals(4, text.sentences.size());
+        assertEquals("banana_NN", text.sentences.get(0).toString().trim());
+        assertEquals("arena_NN", text.sentences.get(1).toString().trim());
+        assertEquals("China_NN", text.sentences.get(2).toString().trim());
+        assertEquals("pigonna_NN", text.sentences.get(3).toString().trim());
+    }
+
+    @Test
+    void gonnaAndWannaStillSplitAtTheContraction() throws IOException {
+        Learner model = train("gon_VBG na_TO\nWan_VB na_TO");
+        Text text = tag(model, "gonna. Wanna.");
+
+        assertEquals("gon_VBG na_TO", text.sentences.get(0).toString().trim());
+        assertEquals("Wan_VB na_TO", text.sentences.get(1).toString().trim());
+    }
+
+    @Test
     void tokenizationStillSplitsKnownContractionsAndSkipsBlankLines() throws IOException {
         Learner model = train("I_PRP 'm_VBP here_RB");
         Text text = tag(model, "  \nI'm here.\n  ");
