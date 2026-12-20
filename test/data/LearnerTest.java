@@ -7,10 +7,12 @@ import org.junit.jupiter.api.io.TempDir;
 import pennTagSet.PartOfSpeech;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static pennTagSet.PartOfSpeech.*;
 
 class LearnerTest {
@@ -21,6 +23,62 @@ class LearnerTest {
         Path input = Files.createTempFile(directory, "training", ".txt");
         Files.writeString(input, corpus);
         return new Learner(input.toFile(), null);
+    }
+
+    @Test
+    void retrainingStartsFreshAndKeepsOccurrencesDistinct() throws IOException {
+        Learner model = train("cat_NN");
+        Word before = model.getCopyWord("cat");
+        Text text = new Text();
+        text.setContent("  sea_lion_nn\tsea_lion_VB \r\n  ");
+
+        model.tokenizeText(text);
+
+        assertEquals(1, text.sentences.size());
+        assertEquals("sea_lion_NN sea_lion_VB", text.toString().trim());
+        Word first = text.sentences.get(0).words.get(1);
+        assertEquals(1.0, first.getTransitionProbability(VB.getPOSIndex(), NN.getPOSIndex()));
+        model.learn();
+        assertSingleTag(model.getCopyWord("cat"), NN);
+        assertSingleTag(before, NN);
+        new Tagger(text);
+        assertEquals("sea_lion_NN sea_lion_VB", text.toString().trim());
+    }
+
+    @Test
+    void rejectsMissingFilesAndMalformedOrReservedTags() {
+        assertThrows(UncheckedIOException.class,
+                () -> new Learner(directory.resolve("missing").toFile(), null));
+        for (String bad : new String[]{"word", "_NN", "word_", "x_XX", "x_START", "x_END", "x_UNK"}) {
+            assertThrows(IllegalArgumentException.class, () -> train(bad));
+        }
+    }
+
+    @Test
+    void repeatedWordsCountOncePerTokenAndSmoothOncePerSpelling() throws IOException {
+        String a = "bank_NN bank_NN jump_VB";
+        String b = "jump_VB jump_NN bank_VB";
+        Learner forward = train(a + "\n" + b);
+        Learner reverse = train(b + "\n" + a);
+        Word bank = forward.getCopyWord("bank");
+
+        assertEquals(1.0 / 3, bank.getTransitionProbability(NN.getPOSIndex(), NN.getPOSIndex()));
+        assertEquals(2.0 / 3, bank.getTransitionProbability(VB.getPOSIndex(), NN.getPOSIndex()));
+        assertEquals(2.0 / 3, bank.getTransitionProbability(END.getPOSIndex(), VB.getPOSIndex()));
+        // Both tags occur three times. Add one to bank's two NN and one VB observations.
+        assertEquals(3.0 / 2, bank.getObservedProbability(NN.getPOSIndex())
+                / bank.getObservedProbability(VB.getPOSIndex()), 1e-12);
+        for (String spelling : new String[]{"bank", "jump"}) {
+            Word before = forward.getCopyWord(spelling);
+            Word after = reverse.getCopyWord(spelling);
+            for (int tag = 0; tag < PartOfSpeech.total; tag++) {
+                assertEquals(before.getObservedProbability(tag), after.getObservedProbability(tag));
+                for (int previous = 0; previous < PartOfSpeech.total; previous++) {
+                    assertEquals(before.getTransitionProbability(tag, previous),
+                            after.getTransitionProbability(tag, previous));
+                }
+            }
+        }
     }
 
     @Test

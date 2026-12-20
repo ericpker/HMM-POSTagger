@@ -1,146 +1,87 @@
 package hmmTagger;
 
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.util.ArrayList;
-import java.util.Scanner;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import data.DataManager;
 import data.Sentence;
 import data.Text;
 import data.Transitions;
 import data.Word;
+import hmmTagger.TaggedCorpus.Token;
 import pennTagSet.PartOfSpeech;
-import tokenize.English;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class Learner {
-	DataManager database = null;
-	
-	private Transitions transitions;
-	String fileContent = "";
-	Scanner input = null;
-	private Text text;
-	private ArrayList<Word> words;
-	public Learner(File trainingFile, DataManager database) {
-		this.database = database;
-		words = new ArrayList<Word>();
-		text = new Text();
-		System.out.println("Beginning to load leaner...");
-		
-		try {
-			input = new Scanner(trainingFile);
-			while(input.hasNextLine())
-			{
-				fileContent += input.nextLine();
-				if(input.hasNextLine())
-					fileContent += "\r\n";
-			}
-			
-			text.setContent(fileContent);
-			
-		} catch (FileNotFoundException e) {
-			e.printStackTrace();
-		}		
-		
-		System.out.println(fileContent);
-		
-		learn();
-	}
-	
-	public void learn() {
-		tokenizeText(this.text);
-	}
-	
-		private Pattern pattern;
-		private Pattern contractionPattern;
-		private Matcher matcher;
-		private Sentence sentence;
-		private Word current;
-		private Pattern punctuationPattern;
-		
-	public void tokenizeText(Text text) {
-		int[][] counts = new int[PartOfSpeech.total][PartOfSpeech.total];
-    	String[] sentences = text.getContent().split("(\\.|\\r\\n|\\r(?!\\n)|(?<!\\r)\\n)+");
-    	PartOfSpeech currentPOS;
-    	PartOfSpeech previousPOS;
-    	for(String s:sentences) {
-    		previousPOS=PartOfSpeech.START;
-    		if(!s.isEmpty()) {
-    		sentence = new Sentence();
-    		String[] words = s.split(" ");
-    		for(String w:words) {
-    			if(!w.isEmpty()) {
-    			String[] splitWord = w.split("_");
-    			String currentWord = splitWord[0];
-    			current = getWord(splitWord[0]);
-				currentPOS = getEnumFromString(PartOfSpeech.class, splitWord[1]);
-				counts[currentPOS.getPOSIndex()][previousPOS.getPOSIndex()]++;
-    			if(current!=null) {
-    				database.addWord(previousPOS,currentWord,currentPOS);
-                    current.addInstance(currentPOS);
-	    			this.words.add(current);
-	    			current.setPos(currentPOS);
-	    			sentence.addWord(current);
-	    			System.out.println("Adding to word:" + current.getWord());
-	    			}else {
-	        			current = new Word(splitWord[0]);
-                        current.addInstance(currentPOS);
-	        			this.words.add(current);
-		    			current.setPos(currentPOS);
-		    			sentence.addWord(current);
-	        			System.out.println("Creating new word:" + current.getWord());
-	    			}
-    			previousPOS=currentPOS;
-    			}
-    		}
-            counts[PartOfSpeech.END.getPOSIndex()][previousPOS.getPOSIndex()]++;
-            current.addInstance(PartOfSpeech.END);
-    		sentence.addEnd();
-    		text.addSentence(sentence);
-    		System.out.println("Adding sentence:" + sentence);
-    		}
-    	}
+    private final DataManager database;
+    private final List<List<Token>> training;
+    private Transitions transitions;
+    private Map<String, Word> words;
 
-    	for(Word w:words)
-    		w.smoothWords();
+    public Learner(File trainingFile, DataManager database) {
+        this.database = database;
+        try {
+            training = TaggedCorpus.parse(Files.readString(trainingFile.toPath()));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read training file", e);
+        }
+        learn();
+    }
+
+    public void learn() {
+        train(training);
+    }
+
+    public void tokenizeText(Text text) {
+        List<List<Token>> sentences = TaggedCorpus.parse(text.getContent());
+        train(sentences);
+        for (List<Token> tokens : sentences) {
+            Sentence sentence = new Sentence();
+            for (Token token : tokens) {
+                Word occurrence = getCopyWord(token.spelling());
+                occurrence.setPos(token.tag());
+                sentence.addWord(occurrence);
+            }
+            sentence.addEnd();
+            text.addSentence(sentence);
+        }
+    }
+
+    private void train(List<List<Token>> sentences) {
+        Map<String, Word> entries = new HashMap<>();
+        int[][] counts = new int[PartOfSpeech.total][PartOfSpeech.total];
+        for (List<Token> sentence : sentences) {
+            PartOfSpeech previous = PartOfSpeech.START;
+            for (Token token : sentence) {
+                String spelling = token.spelling();
+                PartOfSpeech tag = token.tag();
+                Word entry = entries.get(spelling);
+                if (entry == null) {
+                    entry = new Word(spelling);
+                    entries.put(spelling, entry);
+                } else if (database != null) {
+                    // Retain the original SQL write only for repeat observations.
+                    database.addWord(previous, spelling, tag);
+                }
+                entry.addInstance(tag);
+                counts[tag.getPOSIndex()][previous.getPOSIndex()]++;
+                previous = tag;
+            }
+            counts[PartOfSpeech.END.getPOSIndex()][previous.getPOSIndex()]++;
+        }
+        for (Word entry : entries.values()) {
+            entry.smoothWords();
+        }
+        words = entries;
         transitions = Transitions.fromCounts(counts);
     }
-	
-	private Word getWord(String string) {
-		for(Word w:words) {
-			if(string.equals(w.getWord()))
-				return w;
-		}
-		return null;
-	}
 
-	/**
-	 * A common method for all enums since they can't have another base class
-	 * @param <T> Enum type
-	 * @param c enum type. All enums must be all caps.
-	 * @param string case insensitive
-	 * @return corresponding enum, or null
-	 */
-	public static <T extends Enum<T>> T getEnumFromString(Class<T> c, String string) {
-	    if( c != null && string != null ) {
-	        try {
-	            return Enum.valueOf(c, string.trim().toUpperCase());
-	        } catch(IllegalArgumentException ex) {
-	        	System.out.println("Could not find an Enum");
-	        }
-	    }
-	    return null;
-	}
-	
-	
-
-	public Word getCopyWord(String word2) {
-		for(Word w:words) {
-			if(word2.equals(w.getWord()))
-				return w.copy(transitions);
-		}
-		return null;
-	}
+    public Word getCopyWord(String spelling) {
+        Word entry = words.get(spelling);
+        return entry == null ? null : entry.copy(transitions);
+    }
 }
