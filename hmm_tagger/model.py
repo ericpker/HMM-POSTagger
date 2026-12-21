@@ -11,6 +11,14 @@ TAGS = tuple(
 )
 
 
+def checked_pair(pair) -> tuple[str, str]:
+    match pair:
+        case (str(word), str(tag)) if word and tag in TAGS:
+            return word, tag
+        case _:
+            raise ValueError("Expected a spelling and a Penn tag")
+
+
 def train(sentences: Iterable[Sequence[tuple[str, str]]]) -> "Model":
     """Count each tagged occurrence and both sentence boundaries once."""
     words = defaultdict(Counter)
@@ -18,13 +26,10 @@ def train(sentences: Iterable[Sequence[tuple[str, str]]]) -> "Model":
     for sentence in sentences:
         previous = "START"
         for pair in sentence:
-            match pair:
-                case (str(word), str(tag)) if word and tag in TAGS:
-                    words[word][tag] += 1
-                    outgoing[previous][tag] += 1
-                    previous = tag
-                case _:
-                    raise ValueError("Expected a spelling and a Penn tag")
+            word, tag = checked_pair(pair)
+            words[word][tag] += 1
+            outgoing[previous][tag] += 1
+            previous = tag
         if previous == "START":
             raise ValueError("Expected a nonempty training sentence")
         outgoing[previous]["END"] += 1
