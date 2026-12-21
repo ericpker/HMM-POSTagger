@@ -16,7 +16,7 @@ I_PRP went_VBD to_TO the_DT bank_NN
 I_PRP 'm_VBP going_VBG to_TO bank_VB the_DT money_NN
 ```
 
-Add `--output PATH` to the tag command to create a new UTF-8 file. Choose a destination outside the checkout for private text. The tagger refuses to overwrite an existing file. Malformed training pairs and sentences with no complete path fail before it writes any output. Each invocation trains in memory.
+Add `--output PATH` to the tag command to create a new UTF-8 file. Choose a destination outside the checkout for private text. The tagger stages the complete file in the destination directory and refuses to overwrite an existing file. On POSIX, use a filesystem that supports hard links. Malformed training pairs and sentences with no complete path fail before it writes any output. Each invocation trains in memory.
 
 ## Build and test
 

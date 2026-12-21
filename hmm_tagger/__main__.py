@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 from . import evaluate, parse_tagged, tokenize, train
 
@@ -30,21 +31,20 @@ def _save(path: Path, result: bytes) -> None:
     def private_file(name, flags):
         return os.open(name, flags, 0o600)
 
-    try:
-        handle = open(path, "xb", opener=private_file)
-    except FileExistsError as error:
-        raise ValueError("Output already exists. Choose a new file.") from error
-
-    original = None
-    try:
-        with handle:
-            original = os.fstat(handle.fileno())
+    with TemporaryDirectory(prefix=".hmm-", dir=path.parent) as folder:
+        staged = Path(folder) / "tagged"
+        with open(staged, "xb", opener=private_file) as handle:
             handle.write(result)
-    except OSError:
-        # A failed write must not remove a different file placed here meanwhile.
-        if original is not None and os.path.samestat(original, path.lstat()):
-            path.unlink()
-        raise
+            handle.flush()
+            os.fsync(handle.fileno())
+        # Publish only a complete file. Both operations refuse a racing writer.
+        try:
+            if os.name == "nt":
+                os.rename(staged, path)
+            else:
+                os.link(staged, path)
+        except FileExistsError as error:
+            raise ValueError("Output already exists. Choose a new file.") from error
 
 
 def main() -> int:

@@ -79,19 +79,23 @@ class CommandTest(unittest.TestCase):
         self.cli(*args, ok=False)
 
     def test_interrupted_write_allows_retry(self):
-        with self.output.open("xb") as file:
-            write = file.write
-
-            def interrupted(data):
-                write(data[:4])
-                raise OSError("full")
-
-            with patch("builtins.open", return_value=file), patch.object(file, "write", side_effect=interrupted):
-                with self.assertRaises(OSError):
+        for failure in (OSError("full"), KeyboardInterrupt()):
+            with self.subTest(failure=type(failure)), patch("os.fsync", side_effect=failure):
+                with self.assertRaises(type(failure)):
                     _save(self.output, b"partial")
-        self.assertFalse(self.output.exists())
+                self.assertEqual(list(self.root.iterdir()), [])
         _save(self.output, b"complete")
         self.assertEqual(self.output.read_bytes(), b"complete")
+
+    def test_concurrent_output_is_never_replaced(self):
+        def other_writer(_):
+            with self.output.open("xb") as handle:
+                handle.write(b"first")
+
+        with patch("os.fsync", side_effect=other_writer), self.assertRaises(ValueError):
+            _save(self.output, b"second")
+        self.assertEqual(self.output.read_bytes(), b"first")
+        self.assertEqual(list(self.root.iterdir()), [self.output])
 
     def test_library_rejects_invalid_held_out_tokens(self):
         for pair in (("cat", "START"), ("", "NN"), ("cat", "NN", "extra"), ("cat",)):
