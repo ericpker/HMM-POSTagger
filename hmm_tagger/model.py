@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from math import inf, log
 
 
 TAGS = tuple(
@@ -30,11 +31,28 @@ def train(sentences: Iterable[Sequence[tuple[str, str]]]) -> "Model":
     return Model(words, outgoing)
 
 
+class NoPathError(ValueError):
+    """No complete tag sequence can emit this many words."""
+
+
+def _best_predecessor(scores, incoming):
+    best = -inf
+    winner = None
+    for previous, log_transition in incoming:
+        score = scores.get(previous, -inf) + log_transition
+        if score > best:
+            best, winner = score, previous
+    return best, winner
+
+
 class Model:
     def __init__(self, words, outgoing):
         self._words = words
         self._denominators = {}
         self._transitions = {}
+        # Store only observed edges, visiting predecessors in Penn order
+        # so equal scores keep the first tag, independent of training order.
+        self._incoming = defaultdict(list)
         for previous in ("START", *TAGS):
             row = outgoing[previous]
             total = row.total()
@@ -42,7 +60,10 @@ class Model:
             if previous != "START":
                 self._denominators[previous] = total + len(words) + 1
             for tag, count in row.items():
-                self._transitions[previous, tag] = count / total
+                probability = count / total
+                self._transitions[previous, tag] = probability
+                self._incoming[tag].append((previous, log(probability)))
+        self._end = self._incoming.pop("END", ())
 
     def knows(self, word: str) -> bool:
         return word in self._words
@@ -56,3 +77,33 @@ class Model:
             return 0.0
         count = self._words.get(word, {}).get(tag, 0)
         return (count + 1) / self._denominators[tag]
+
+    def predict(self, words: Iterable[str]) -> list[str]:
+        """Decode the most likely complete path with log-space Viterbi."""
+        scores = {"START": 0.0}
+        history = []
+        for word in words:
+            current = {}
+            back = {}
+            for tag, incoming in self._incoming.items():
+                score, previous = _best_predecessor(scores, incoming)
+                if previous is not None:
+                    current[tag] = score + log(self.emission(word, tag))
+                    back[tag] = previous
+            history.append(back)
+            scores = current
+            if not scores:
+                break
+
+        if not history:
+            return []
+        _, tag = _best_predecessor(scores, self._end)
+        if tag is None:
+            raise NoPathError("No tag sequence reaches END")
+
+        path = []
+        for back in reversed(history):
+            path.append(tag)
+            tag = back[tag]
+        path.reverse()
+        return path
