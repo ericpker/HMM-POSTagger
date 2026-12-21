@@ -119,3 +119,7 @@ class CommandTest(unittest.TestCase):
         for text in ("", "private_NN\n  ", "private_NN\nprivate_UNKNOWN"):
             self.training.write_text(text, encoding="utf-8")
             self.cli("evaluate", self.training, ok=False)
+
+    def test_percentages_round_half_up_like_the_reference(self):
+        corpus = [[("cat", "NN")]] * 128 + [[("cat", "NN")]] + [[("cat", "VB")]] * 31
+        self.assertIn("correct=1/32 accuracy=3.13%", str(evaluate(corpus)))

@@ -1,5 +1,6 @@
 """Score pretokenized sentences in file order without training on test data."""
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
 
 from .model import NoPathError, checked_pair, train
 
@@ -14,8 +15,9 @@ class Evaluation:
     unreachable: int
 
     def __str__(self) -> str:
+        percent = (Decimal(100 * self.correct) / self.total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         return (f"train={self.training_sentences} test={self.test_sentences} "
-                f"correct={self.correct}/{self.total} accuracy={100 * self.correct / self.total:.2f}% "
+                f"correct={self.correct}/{self.total} accuracy={percent}% "
                 f"unseen={self.unseen} unreachable={self.unreachable}")
 
 

@@ -5,6 +5,13 @@ from hmm_tagger.text import parse_tagged, tokenize
 
 
 class TrainingText(unittest.TestCase):
+    def test_nonbreaking_spaces_survive_the_legacy_reader(self):
+        for space in ("\u00a0", "\u2007", "\u202f"):
+            spelling = "blue" + space + "sky"
+            self.assertEqual(parse_tagged("\u2003" + spelling + "_NN\t"), [[(spelling, "NN")]])
+            self.assertEqual(tokenize(spelling + ". " + space + " "), [[spelling], [space]])
+        self.assertEqual(tokenize("\u2003\t.\n"), [])
+
     def test_periods_newlines_blanks_and_underscores(self):
         self.assertEqual(
             parse_tagged("   \n sea_lion_nn\tSea_lion_VB..\r\nI_prp  left_VBD. it_prp$ \n"),
