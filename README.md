@@ -2,24 +2,51 @@
 
 # HMM part-of-speech tagger
 
-This Java project trains a hidden Markov model on Penn-tagged sentences and decodes with log-space Viterbi. Tests and held-out evaluation work offline without MySQL. The legacy `data.DataManager` application writes tagged output and performs SQL inserts.
+Train a hidden Markov model and tag English text with log-space Viterbi. Run the two commands below from the repository root with **Python 3.10 or newer**. The tagger and tests work offline using just the standard library. They require no installation, administrator access, Java or database.
+
+```sh
+python3 -m hmm_tagger tag text_1_train.txt text_1.txt
+python3 -m hmm_tagger evaluate test/fixtures/evaluation.txt
+```
+
+On Windows, use `py -3` in place of `python3`. The first command trains on the supplied example and prints two sentences. Notice how the word *bank* changes from a noun to a verb.
+
+```text
+I_PRP went_VBD to_TO the_DT bank_NN
+I_PRP 'm_VBP going_VBG to_TO bank_VB the_DT money_NN
+```
+
+Add `--output PATH` to the tag command to create a new UTF-8 file. Choose a destination outside the checkout for private text. The tagger refuses to overwrite an existing file. Malformed training pairs and sentences with no complete path fail before it writes any output. Each invocation trains in memory.
 
 ## Build and test
 
-[GitHub Actions](.github/workflows/test.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`).
+Run the suite directly, with site packages disabled.
 
-The Eclipse project files retain legacy Java settings. Use the Gradle build as the source of truth. Run these commands with JDK 25 LTS and Gradle 9.9.4 from the repository root.
-
-```bash
-gradle test --tests data.LearnerTest
-gradle test
+```sh
+python3 -B -S -m unittest -v
 ```
 
-The first command checks training, isolation and unknown words. The full JUnit 6 suite includes the decoder's exhaustive two-tag checks and the synthetic evaluation example. It needs no external corpus or database.
+The suite checks probabilities, the best path against exhaustive enumeration, unseen words, the file interface and held-out evaluation. [GitHub Actions](.github/workflows/test.yml) runs on Linux and Windows for pushes to `main`, pull requests and manual requests. Automatic runs skip Markdown-only changes.
+
+Actions also checks style with Ruff. To reproduce that optional step locally, use a Python development environment such as an activated virtual environment.
+
+```sh
+python -m pip install --only-binary=:all: ruff==0.15.0
+python -m ruff check .
+```
 
 ## Training and decoding
 
-Use UTF-8 text with one sentence per line and whitespace-separated `word_TAG` pairs, as in [the synthetic example](test/fixtures/evaluation.txt). Periods also end sentences, so avoid them inside spellings. The last underscore separates spelling and tag. Spellings are case-sensitive. Tags accept either case and must be one of the [36 Penn tags](src/pennTagSet/PartOfSpeech.java). `START`, `END` and `UNK` are reserved.
+Use UTF-8 text with one sentence per line and whitespace-separated `word_TAG` pairs, as in [the synthetic example](test/fixtures/evaluation.txt). Periods also end sentences, so avoid them inside spellings. The last underscore separates spelling and tag. Spellings are case-sensitive. Tags accept either case and must be one of the [36 Penn tags](hmm_tagger/model.py). `START`, `END` and `UNK` are reserved.
+
+For plain text, [the tokenizer](hmm_tagger/text.py) separates punctuation and selected English contractions. Periods and line breaks finish a sentence. For pretokenized text, pass the words directly to the model.
+
+```python
+from hmm_tagger import parse_tagged, train
+
+model = train(parse_tagged("cat_NN runs_VBZ. dog_NN sleeps_VBZ"))
+assert model.predict(["wolf", "runs"]) == ["NN", "VBZ"]
+```
 
 Each learner has its own transition table. For a previous tag, divide the count of each successor by the total outgoing count. Include the start and end transitions once per sentence. An unseen transition has probability zero, so some input lengths have no complete path.
 
@@ -33,23 +60,7 @@ Add one count per distinct spelling and one for a shared unknown bucket. For exa
 
 ## Local evaluation
 
-Run this smoke check after `gradle test`.
-
-```bash
-java -cp build/classes/java/main hmmTagger.Evaluate test/fixtures/evaluation.txt
-```
-
-With only a JDK available, the same smoke check can run from a temporary build directory in Bash.
-
-```bash
-(
-  set -e
-  classes=$(mktemp -d)
-  trap 'rm -rf -- "$classes"' EXIT
-  javac -d "$classes" src/*/*.java
-  java -cp "$classes" hmmTagger.Evaluate test/fixtures/evaluation.txt
-)
-```
+Run `python3 -m hmm_tagger evaluate test/fixtures/evaluation.txt` to check the complete evaluation path.
 
 The hand-calculated result for the five invented sentences is
 
@@ -65,17 +76,28 @@ The evaluator reads the held-out spellings as already tokenized. It compares pre
 
 ### English PUD comparison
 
-Two independent Python calculations used the probabilities and tag order at `1cfc1cc`. The **Java run on this corpus is pending**. Keep the data outside the checkout.
+The Python CLI and an independent calculation agreed on this check. Keep the data outside the checkout.
 
 1. Use the [Universal Dependencies English PUD contributors' release 2.19](https://github.com/UniversalDependencies/UD_English-PUD/tree/r2.19) and its [CC BY-SA 3.0 license](https://github.com/UniversalDependencies/UD_English-PUD/blob/r2.19/LICENSE.txt). The SHA-256 of the original `en_pud-ud-test.conllu` is `befc5e901b58732f2308b1aac5cdd804d938362ab31c9fe400c61c28e8e155d8`.
-2. Preserve sentence and token order. Keep rows with integer token IDs and one of the 36 supported Penn tags in column 5 (XPOS). Of 21,180 words, 2,472 have unsupported tags. Encode each case-sensitive spelling from column 2 (FORM) as lowercase hexadecimal UTF-8 bytes so embedded periods survive the legacy reader. Append an underscore and its XPOS tag. Separate tokens by a space and sentences by a newline. All 1,000 sentences remain nonempty and distinct.
+2. Preserve sentence and token order. Keep rows with integer token IDs and one of the 36 supported Penn tags in column 5 (XPOS). Of 21,180 words, 2,472 have unsupported tags. Encode each case-sensitive spelling from column 2 (FORM) as lowercase hexadecimal UTF-8 bytes so embedded periods survive sentence splitting. Append an underscore and its XPOS tag. Separate tokens by a space and sentences by a newline. All 1,000 sentences remain nonempty and distinct.
 3. Use the [evaluation command](#local-evaluation) with this file. The first 800 sentences have 14,855 training tokens. The last 200 have 3,853 test tokens, including 889 unseen spellings counted by occurrence.
 
-Both log-space calculations predicted **2,618 correct (67.95%)**, with no unreachable sentences. An exact tie can change one token's score. A baseline choosing the most frequent training tag for each spelling scored **2,889 (74.98%)**. It uses the most frequent tag overall for unseen spellings and breaks ties by the lowest tag index.
+The evaluation command reported **2,618 correct (67.95%)**, with no unreachable sentences. Floating-point rounding can break ties between equally likely paths. Here the choice can change one token’s score. A baseline choosing the most frequent training tag for each spelling scored **2,889 (74.98%)**. It uses the most frequent tag overall for unseen spellings and breaks ties by the lowest tag index.
 
-This fixed split checks the project’s evaluator. The [upstream guidance](https://github.com/UniversalDependencies/UD_English-PUD/blob/r2.19/README.md#introduction) recommends ten folds for training experiments. Holding out each consecutive block of 100 sentences once gave 12,404/18,708 correct (66.30%) for the Python model and 14,042/18,708 (75.06%) for the baseline. These figures apply only to the filtered corpus.
+This fixed split checks the project’s evaluator. The [upstream guidance](https://github.com/UniversalDependencies/UD_English-PUD/blob/r2.19/README.md#introduction) recommends ten folds for training experiments. Training on the other 900 sentences with `train` and calling `model.predict` on each held-out block of 100 consecutive sentences gave 12,404/18,708 correct (66.30%) for the Python model and 14,042/18,708 (75.06%) for the baseline. Scores are pooled over tokens. These figures apply only to the filtered corpus. The comparison measures the Python implementation and makes no claim about a Java run on this dataset.
 
-## Local database configuration
+## Optional Java reference
+
+The previous implementation, Gradle build and JUnit tests remain in place for comparison. [The reference test run](https://github.com/ericpker/HMM-POSTagger/actions/runs/50595466864) used JDK 25 and Gradle 9.9.4 at `1cfc1cc`. The Eclipse files retain older settings. On an environment with those build tools, these commands use only the synthetic example and require no database.
+
+```sh
+gradle test
+java -cp build/classes/java/main hmmTagger.Evaluate test/fixtures/evaluation.txt
+```
+
+### Local database configuration
+
+Only the separate legacy Java application writes to MySQL. The Python package never connects to it.
 
 For the legacy `data.DataManager` application, use a disposable working directory containing copies of the sample text and training inputs. Set these environment variables in the local launch environment. Keep the password separate from the JDBC URL and out of tracked configuration and command history.
 

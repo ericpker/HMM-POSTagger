@@ -21,3 +21,11 @@ Thumbs.db
 
 .gradle/
 /build/
+
+# Python development and local evaluation data
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+*.conllu
+/corpora/

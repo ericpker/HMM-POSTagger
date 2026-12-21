@@ -1,0 +1,6 @@
+# Shared Python rules for application code, tooling and tests.
+target-version = "py310"
+
+[lint]
+# Check names, imports, invalid control flow, mutable defaults and loop captures.
+select = ["F", "B006", "B012", "B023"]
