@@ -11,10 +11,10 @@ Keep each model change small enough to review against hand-calculated examples. 
 - [x] Route unseen words through the tokenizer and decoder without a database. Cover initial, middle, final and repeated unknown words.
 - [x] Provide [local held-out evaluation](README.md#local-evaluation) with a fixed sentence split and a synthetic example.
 
-## Validation pending
+## Validation
 
-- [ ] Run the learner checks, full Gradle suite and synthetic evaluation on JDK 25. The earlier hosted suite passed at `475f34d`. This workspace lacked Java and Gradle during the model changes, so the new tests and example still need execution.
-- [ ] Compare tag accuracy on an appropriately licensed corpus using the documented split. Keep private files and database settings outside Git. Record the corpus version, order, total tokens, accuracy, unseen tokens and unreachable sentences with the model revision.
+- [x] The [hosted Gradle suite at `1cfc1cc`](https://github.com/ericpker/HMM-POSTagger/actions/runs/50595466864) passed with Temurin 25.0.5 and Gradle 9.9.4. It includes [learner checks](test/data/LearnerTest.java) and [synthetic held-out evaluation](test/hmmTagger/EvaluateTest.java).
+- [ ] Run the Java evaluator on the [English PUD comparison](README.md#english-pud-comparison) and record the actual JVM result alongside the independent calculation. Keep corpus files and database settings outside Git.
 
 ## Product icon
 
